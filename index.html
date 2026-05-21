@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Disclosure XR HUD 360 Hand Controls Hover Zoom 20260521_231716  20260521_231346</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#020611;font-family:Arial,Helvetica,sans-serif}
+.badge{position:fixed;top:12px;left:12px;z-index:9;color:#dff8ff;background:rgba(6,14,29,.72);border:1px solid rgba(126,247,255,.32);border-radius:12px;padding:10px 14px;font-size:16px;box-shadow:0 0 18px rgba(0,255,255,.10)}
+</style>
+</head>
+<body>
+<div class="badge">Disclosure XR HUD · 360 · Hand Controls + Hover Zoom</div>
+
+<script>
+AFRAME.registerComponent('floaty',{
+  schema:{speed:{default:1},amount:{default:.06},phase:{default:0}},
+  tick:function(t){let p=this.el.object3D.position;if(this.baseY===undefined)this.baseY=p.y;p.y=this.baseY+Math.sin(t*.001*this.data.speed+this.data.phase)*this.data.amount;}
+});
+
+AFRAME.registerComponent('spin-axis',{
+  schema:{x:{default:0},y:{default:16},z:{default:0}},
+  tick:function(t,dt){let r=this.el.object3D.rotation;r.x+=THREE.MathUtils.degToRad(this.data.x*dt/1000);r.y+=THREE.MathUtils.degToRad(this.data.y*dt/1000);r.z+=THREE.MathUtils.degToRad(this.data.z*dt/1000);}
+});
+
+
+AFRAME.registerComponent('thumbstick-move', {
+  schema: {speed: {default: 0.055}},
+  init: function () {
+    this.axis = {x: 0, y: 0};
+    this.el.addEventListener('thumbstickmoved', e => {
+      this.axis.x = e.detail.x || 0;
+      this.axis.y = e.detail.y || 0;
+    });
+    this.el.addEventListener('thumbsticktouchend', () => {
+      this.axis.x = 0;
+      this.axis.y = 0;
+    });
+  },
+  tick: function () {
+    if (Math.abs(this.axis.x) < 0.08 && Math.abs(this.axis.y) < 0.08) return;
+    const rig = document.querySelector('#rig');
+    const cam = document.querySelector('a-camera');
+    if (!rig || !cam) return;
+
+    const yaw = cam.object3D.rotation.y;
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+    rig.object3D.position.addScaledVector(forward, -this.axis.y * this.data.speed);
+    rig.object3D.position.addScaledVector(right, this.axis.x * this.data.speed);
+  }
+});
+
+AFRAME.registerComponent('panel-hover-zoom', {
+  schema: {hoverScale: {default: 1.24}},
+  init: function () {
+    this.hovered = false;
+    this.el.classList.add('clickable');
+
+    this.el.addEventListener('mouseenter', () => {
+      if (this.hovered) return;
+      this.hovered = true;
+      this.el.setAttribute('animation__hover_scale', {
+        property: 'scale',
+        to: `${this.data.hoverScale} ${this.data.hoverScale} ${this.data.hoverScale}`,
+        dur: 180,
+        easing: 'easeOutQuad'
+      });
+    });
+
+    this.el.addEventListener('mouseleave', () => {
+      this.hovered = false;
+      this.el.setAttribute('animation__hover_scale', {
+        property: 'scale',
+        to: '1 1 1',
+        dur: 180,
+        easing: 'easeOutQuad'
+      });
+    });
+  }
+});
+
+AFRAME.registerComponent('panel-card',{
+  schema:{title:{type:'string'},body:{type:'string'},accent:{default:'#7ef7ff'},glow:{default:'#16384e'}},
+  init:function(){
+    const d=this.data, el=this.el;
+    function add(tag, attrs){let e=document.createElement(tag); for(let k in attrs)e.setAttribute(k, attrs[k]); el.appendChild(e); return e;}
+
+    // solid translucent backing
+    add('a-plane',{width:3.55,height:2.45,color:'#071423',
+      material:'transparent:true;opacity:.86;emissive:'+d.glow+';emissiveIntensity:.38'});
+
+    // clean border bars instead of wireframe, eliminating diagonal lines
+    add('a-plane',{width:3.67,height:.035,color:d.accent,position:'0 1.265 .03',
+      material:'transparent:true;opacity:.88;emissive:'+d.accent+';emissiveIntensity:.55'});
+    add('a-plane',{width:3.67,height:.035,color:d.accent,position:'0 -1.265 .03',
+      material:'transparent:true;opacity:.88;emissive:'+d.accent+';emissiveIntensity:.55'});
+    add('a-plane',{width:.035,height:2.53,color:d.accent,position:'-1.835 0 .03',
+      material:'transparent:true;opacity:.88;emissive:'+d.accent+';emissiveIntensity:.55'});
+    add('a-plane',{width:.035,height:2.53,color:d.accent,position:'1.835 0 .03',
+      material:'transparent:true;opacity:.88;emissive:'+d.accent+';emissiveIntensity:.55'});
+
+    // title bar
+    add('a-plane',{width:3.28,height:.30,color:'#0b1c31',position:'0 .98 .04',
+      material:'transparent:true;opacity:.88;emissive:'+d.glow+';emissiveIntensity:.20'});
+
+    add('a-text',{value:d.title,color:d.accent,width:5,align:'left',anchor:'left',baseline:'top',position:'-1.48 1.10 .06'});
+    add('a-text',{value:d.body,color:'#eefbff',width:4.02,align:'left',anchor:'left',baseline:'top',position:'-1.46 .72 .06'});
+  }
+});
+</script>
+
+<a-scene background="color:#020816" renderer="antialias:true;colorManagement:true" xr-mode-ui="enabled:true" device-orientation-permission-ui="enabled:true" fog="type:exponential;color:#06101d;density:.017">
+  <a-entity light="type:ambient;intensity:.98;color:#a8e8ff"></a-entity>
+  <a-entity light="type:point;intensity:1.05;color:#66f2ff;distance:34" position="0 5 -6"></a-entity>
+  <a-entity light="type:point;intensity:.88;color:#cf8cff;distance:30" position="-7 4 -10"></a-entity>
+  <a-entity light="type:point;intensity:.88;color:#ffd76d;distance:30" position="7 4 -10"></a-entity>
+
+  <a-entity id="rig" position="0 1.65 4">
+    <a-camera wasd-controls="acceleration:20" look-controls="pointerLockEnabled:false">
+      <a-cursor color="#7ef7ff" raycaster="objects:.clickable" fuse="false" scale=".55 .55 .55"></a-cursor>
+    </a-camera>
+    <a-entity id="leftHand"
+      laser-controls="hand:left"
+      raycaster="objects:.clickable; far: 30; showLine: true"
+      line="color:#7ef7ff; opacity:0.75"
+      thumbstick-move="speed:0.055"></a-entity>
+    <a-entity id="rightHand"
+      laser-controls="hand:right"
+      raycaster="objects:.clickable; far: 30; showLine: true"
+      line="color:#ffd76d; opacity:0.75"
+      thumbstick-move="speed:0.055"></a-entity>
+  </a-entity>
+
+  <a-sky color="#030919"></a-sky>
+
+  <a-entity id="stars">
+    <a-sphere radius=".03" color="#fff" position="-10 8 -14"></a-sphere>
+    <a-sphere radius=".02" color="#8beeff" position="-6 9 -18"></a-sphere>
+    <a-sphere radius=".03" color="#d09cff" position="-2 7 -12"></a-sphere>
+    <a-sphere radius=".02" color="#ffd76d" position="2 10 -16"></a-sphere>
+    <a-sphere radius=".03" color="#8beeff" position="7 7 -13"></a-sphere>
+    <a-sphere radius=".02" color="#fff" position="11 9 -18"></a-sphere>
+    <a-sphere radius=".02" color="#8beeff" position="-12 6 -20"></a-sphere>
+    <a-sphere radius=".02" color="#d09cff" position="12 10 -15"></a-sphere>
+    <a-sphere radius=".02" color="#fff" position="0 11 -22"></a-sphere>
+    <a-sphere radius=".025" color="#ffd76d" position="-1 6 -20"></a-sphere>
+    <a-sphere radius=".02" color="#ffffff" position="11 8 3"></a-sphere>
+    <a-sphere radius=".02" color="#8beeff" position="-13 7 1"></a-sphere>
+    <a-sphere radius=".02" color="#d09cff" position="3 10 5"></a-sphere>
+  </a-entity>
+
+  <a-cylinder position="0 0 -4" radius="14" height=".12" color="#07121f" material="metalness:.15;roughness:.45"></a-cylinder>
+  <a-ring position="0 .07 -4" rotation="-90 0 0" radius-inner="2.2" radius-outer="2.55" color="#73f7ff" material="transparent:true;opacity:.34;emissive:#73f7ff;emissiveIntensity:.85"></a-ring>
+  <a-ring position="0 .071 -4" rotation="-90 0 0" radius-inner="5.3" radius-outer="5.65" color="#cb8aff" material="transparent:true;opacity:.26;emissive:#cb8aff;emissiveIntensity:.75"></a-ring>
+  <a-ring position="0 .072 -4" rotation="-90 0 0" radius-inner="8.6" radius-outer="8.95" color="#ffd76d" material="transparent:true;opacity:.23;emissive:#ffd76d;emissiveIntensity:.70"></a-ring>
+  <a-ring position="0 .073 -4" rotation="-90 0 0" radius-inner="11.1" radius-outer="11.42" color="#ff8ea4" material="transparent:true;opacity:.20;emissive:#ff8ea4;emissiveIntensity:.72"></a-ring>
+
+  <a-entity position="0 2.35 -4" floaty="speed:1;amount:.08">
+    <a-sphere radius=".75" color="#5cefff" material="transparent:true;opacity:.14;emissive:#5cefff;emissiveIntensity:1.2;wireframe:true" spin-axis="y:12"></a-sphere>
+    <a-torus radius="1.2" radius-tubular=".03" rotation="90 0 0" color="#62f6ff" material="emissive:#62f6ff;emissiveIntensity:1.1;transparent:true;opacity:.85" spin-axis="y:26"></a-torus>
+    <a-torus radius="1.55" radius-tubular=".026" rotation="40 0 25" color="#cd88ff" material="emissive:#cd88ff;emissiveIntensity:1.05;transparent:true;opacity:.78" spin-axis="x:18;y:13"></a-torus>
+    <a-torus radius="1.92" radius-tubular=".022" rotation="0 0 90" color="#ffd76d" material="emissive:#ffd76d;emissiveIntensity:1;transparent:true;opacity:.74" spin-axis="z:24"></a-torus>
+    <a-torus radius="2.35" radius-tubular=".018" rotation="75 0 0" color="#7ff8ff" material="emissive:#7ff8ff;emissiveIntensity:.88;transparent:true;opacity:.65" spin-axis="y:34"></a-torus>
+    <a-torus radius="2.75" radius-tubular=".016" rotation="10 30 70" color="#e09bff" material="emissive:#e09bff;emissiveIntensity:.80;transparent:true;opacity:.60" spin-axis="x:12;z:22"></a-torus>
+    <a-entity position="0 1.95 0">
+      <a-plane width="4.7" height=".62" color="#081321" material="transparent:true;opacity:.54;emissive:#14364b;emissiveIntensity:.38"></a-plane>
+      <a-text value="DISCLOSURE XR HUD · 360 HAND CONTROLS" align="center" color="#7ef7ff" width="7.5" position="0 .03 .03"></a-text>
+    </a-entity>
+  </a-entity>
+
+  <a-entity position="0.00 2.15 -14.50" rotation="0 -0.00 0" floaty="phase:0.00;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: KNOWLEDGE SHIFT; body: • more knowledge = less fear\n• transformational framing rises\n• uncertainty drops; accent:#7ef7ff; glow:#1b4b63"></a-entity>
+
+<a-entity position="3.79 2.52 -13.79" rotation="0 -12.04 0" floaty="phase:0.35;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: MEDIA REHEARSAL; body: • documentary widens reach\n• film amplifies salience\n• public priming grows; accent:#d495ff; glow:#43245c"></a-entity>
+
+<a-entity position="7.07 2.70 -11.76" rotation="0 -24.17 0" floaty="phase:0.70;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: GLOBAL AWARENESS; body: • we are not alone\n• ecological humility\n• planetary identity; accent:#9bf7b5; glow:#23412a"></a-entity>
+
+<a-entity position="9.40 2.59 -8.68" rotation="0 -36.55 0" floaty="phase:1.05;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: STEM STIMULUS; body: • STEM interest rises\n• aerospace curiosity\n• science engagement; accent:#ffd76d; glow:#5b4218"></a-entity>
+
+<a-entity position="10.46 2.25 -4.97" rotation="0 -49.38 0" floaty="phase:1.40;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: NEGATIVE RISKS; body: • hoaxes spread\n• distrust grows\n• polarization deepens; accent:#ff96ad; glow:#5a2432"></a-entity>
+
+<a-entity position="10.10 1.86 -1.13" rotation="0 -63.09 0" floaty="phase:1.75;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: EVIDENCE TRAP; body: • attention without proof\n• believers harden\n• skeptics harden; accent:#8cefff; glow:#16384a"></a-entity>
+
+<a-entity position="8.38 1.62 2.33" rotation="0 -78.71 0" floaty="phase:2.10;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: AI HOAX RISK; body: • images alone fail\n• provenance matters\n• metadata matters; accent:#d39aff; glow:#3a214b"></a-entity>
+
+<a-entity position="5.53 1.66 4.93" rotation="0 -99.52 0" floaty="phase:2.45;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: BEST CASE; body: • stigma drops\n• literacy rises\n• curiosity grows; accent:#9cf7b5; glow:#23432c"></a-entity>
+
+<a-entity position="1.93 1.95 6.32" rotation="0 -140.27 0" floaty="phase:2.80;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: WORST CASE; body: • conspiracy escalation\n• fear narratives\n• attention crash; accent:#ff9bb0; glow:#572534"></a-entity>
+
+<a-entity position="-1.93 2.35 6.32" rotation="0 140.27 0" floaty="phase:3.15;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: MULTIPLE NHI TYPES?; body: • four-type claim is allegation\n• taxonomy needs evidence\n• avoid folklore drift; accent:#ff8ea4; glow:#5a2432"></a-entity>
+
+<a-entity position="-5.53 2.64 4.93" rotation="0 99.52 0" floaty="phase:3.50;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: BODIES + CRAFT; body: • claim intensity is high\n• testimony is not proof\n• custody chain required; accent:#ffb46b; glow:#5b3418"></a-entity>
+
+<a-entity position="-8.38 2.68 2.33" rotation="0 78.71 0" floaty="phase:3.85;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: EVIDENCE LADDER; body: • testimony\n• documents\n• samples\n• independent labs\n• replication; accent:#72f4ff; glow:#16384a"></a-entity>
+
+<a-entity position="-10.10 2.44 -1.13" rotation="0 63.09 0" floaty="phase:4.20;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: ROLLING DISCLOSURE; body: • process, not one day\n• staged releases\n• credibility must persist; accent:#c7a0ff; glow:#3a214b"></a-entity>
+
+<a-entity position="-10.46 2.05 -4.97" rotation="0 49.38 0" floaty="phase:4.55;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: PUBLIC CAN HANDLE IT; body: • curiosity exceeds panic\n• framing matters\n• chaos is avoidable; accent:#9cf7b5; glow:#23432c"></a-entity>
+
+<a-entity position="-9.40 1.71 -8.68" rotation="0 36.55 0" floaty="phase:4.90;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: PROVENANCE REQUIRED; body: • original files\n• sensor metadata\n• custody logs\n• cross-checks; accent:#ffd76d; glow:#5b4218"></a-entity>
+
+<a-entity position="-7.07 1.60 -11.76" rotation="0 24.17 0" floaty="phase:5.25;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: PREPARATION; body: • evidence hygiene\n• grounded mindset\n• open dialogue; accent:#ffd76d; glow:#5b4218"></a-entity>
+
+<a-entity position="-3.79 1.78 -13.79" rotation="0 12.04 0" floaty="phase:5.60;amount:.045"
+  panel-hover-zoom="hoverScale:1.24" panel-card="title: BOTTOM LINE; body: • cultural signal, not proof\n• higher stakes now\n• proof architecture needed; accent:#9ef7ff; glow:#17384a"></a-entity>
+</a-scene>
+</body>
+</html>
